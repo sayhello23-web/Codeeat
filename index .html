@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redeem System - Working</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 15px; overflow: hidden; }
+        .tabs { display: flex; background: #f8f9fa; border-bottom: 2px solid #dee2e6; }
+        .tab { flex: 1; padding: 15px; text-align: center; background: none; border: none; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .tab.active { background: white; color: #667eea; border-bottom: 3px solid #667eea; }
+        .content { padding: 30px; display: none; }
+        .content.active { display: block; }
+        .card { background: white; border-radius: 10px; padding: 25px; margin-bottom: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border: 1px solid #e0e0e0; }
+        .card-title { font-size: 22px; font-weight: bold; margin-bottom: 20px; border-left: 4px solid #667eea; padding-left: 15px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        button { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin: 5px; }
+        button:hover { background: #5a67d8; }
+        .btn-success { background: #28a745; }
+        .btn-danger { background: #dc3545; }
+        .flex-row { display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-end; }
+        .flex-row .form-group { flex: 1; margin-bottom: 0; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 25px; }
+        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center; cursor: pointer; }
+        .stat-number { font-size: 32px; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background: #f8f9fa; }
+        .message { padding: 10px; border-radius: 5px; margin-top: 10px; display: none; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .code-badge { font-family: monospace; background: #f0f0f0; padding: 3px 8px; border-radius: 4px; }
+        .login-box { max-width: 400px; margin: 0 auto; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="tabs">
+        <button class="tab active" onclick="showTab('user')">🎁 User Redeem</button>
+        <button class="tab" onclick="showTab('admin')">🛡️ Admin</button>
+        <button class="tab" onclick="showTab('redeem')">📊 Dashboard</button>
+    </div>
+
+    <!-- User Tab -->
+    <div id="userTab" class="content active">
+        <div class="card">
+            <div class="card-title">Redeem Code</div>
+            <div class="flex-row">
+                <div class="form-group" style="flex:2">
+                    <label>Enter 11-char code</label>
+                    <input type="text" id="redeemCode" placeholder="A1B2C3D4E5F" maxlength="11" style="text-transform:uppercase">
+                </div>
+                <div class="form-group"><label>&nbsp;</label><button onclick="simulateScan()">📷 Scan</button></div>
+                <div class="form-group"><label>&nbsp;</label><button onclick="redeemCode()" class="btn-success">✅ Redeem</button></div>
+            </div>
+            <div id="userMsg" class="message"></div>
+        </div>
+    </div>
+
+    <!-- Admin Tab -->
+    <div id="adminTab" class="content">
+        <div id="loginSection">
+            <div class="card login-box">
+                <div class="card-title">Admin Login</div>
+                <div class="form-group"><label>Username</label><input type="text" id="username" value="admin"></div>
+                <div class="form-group"><label>Password</label><input type="password" id="password"></div>
+                <button onclick="login()">Login</button>
+                <div id="loginMsg" class="message info" style="display:block; margin-top:15px;">🔑 Use: admin / admin123</div>
+            </div>
+        </div>
+        <div id="adminPanel" style="display:none">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px">
+                <h2>Admin Panel</h2>
+                <button onclick="logout()">Logout</button>
+            </div>
+            <div class="card">
+                <div class="card-title">Generate Codes</div>
+                <div class="flex-row">
+                    <div class="form-group"><label>Quantity</label><input type="number" id="qty" value="10" min="1" max="200"></div>
+                    <div class="form-group"><label>&nbsp;</label><button onclick="generateCodes()">🎲 Generate</button></div>
+                    <div class="form-group"><label>&nbsp;</label><button onclick="exportCSV()" class="btn-success">📥 Export CSV</button></div>
+                    <div class="form-group"><label>&nbsp;</label><button onclick="clearAll()" class="btn-danger">🗑️ Clear</button></div>
+                </div>
+                <div id="genMsg" class="message"></div>
+            </div>
+            <div class="card">
+                <div class="card-title">Statistics</div>
+                <div class="stats">
+                    <div class="stat-card" onclick="setFilter('all')"><div class="stat-number" id="total">0</div><div>Total</div></div>
+                    <div class="stat-card" onclick="setFilter('unused')"><div class="stat-number" id="unused">0</div><div>Unused</div></div>
+                    <div class="stat-card" onclick="setFilter('redeemed')"><div class="stat-number" id="redeemed">0</div><div>Redeemed</div></div>
+                </div>
+                <input type="text" id="search" placeholder="Search code..." onkeyup="renderTable()" style="margin-bottom:15px">
+                <div style="overflow-x:auto; max-height:400px; overflow-y:auto">
+                    <table><thead><tr><th>Code</th><th>Status</th><th>Redeemed At</th><th>Action</th></tr></thead><tbody id="tableBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard Tab -->
+    <div id="redeemTab" class="content">
+        <div class="card">
+            <div class="card-title">Check Status</div>
+            <div class="flex-row">
+                <div class="form-group" style="flex:2"><label>Code</label><input type="text" id="checkCode" placeholder="Enter code" style="text-transform:uppercase"></div>
+                <div class="form-group"><label>&nbsp;</label><button onclick="checkStatus()">🔍 Check</button></div>
+            </div>
+            <div id="checkMsg" class="message"></div>
+            <hr style="margin:20px 0">
+            <h3>Recent Activity</h3>
+            <div id="logList" style="max-height:300px; overflow-y:auto"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let codes = [];
+    let logs = [];
+    let loggedIn = false;
+    let currentFilter = 'all';
+    
+    // Load data
+    function loadData() {
+        let saved = localStorage.getItem('redeem_codes');
+        if(saved) codes = JSON.parse(saved);
+        else codes = [
+            {code: 'DEMOABCDEF1', redeemed: false, redeemedAt: null},
+            {code: 'TEST12345678', redeemed: false, redeemedAt: null},
+            {code: 'WELCOME2024X', redeemed: true, redeemedAt: new Date().toLocaleString()}
+        ];
+        let savedLogs = localStorage.getItem('redeem_logs');
+        if(savedLogs) logs = JSON.parse(savedLogs);
+        else logs = [];
+        save();
+        updateStats();
+        renderTable();
+    }
+    
+    function save() {
+        localStorage.setItem('redeem_codes', JSON.stringify(codes));
+        localStorage.setItem('redeem_logs', JSON.stringify(logs));
+    }
+    
+    function addLog(code, success, msg) {
+        logs.unshift({code: code, time: new Date().toLocaleString(), status: success ? '✅ Redeemed' : '❌ ' + msg, success: success});
+        if(logs.length > 20) logs.pop();
+        save();
+        updateLogs();
+    }
+    
+    function updateLogs() {
+        let html = '';
+        logs.slice(0,10).forEach(log => {
+            html += `<div style="padding:8px; border-bottom:1px solid #eee; font-size:14px">
+                <strong>${log.code}</strong> - ${log.status}<br>
+                <small style="color:#666">${log.time}</small>
+            </div>`;
+        });
+        let logDiv = document.getElementById('logList');
+        if(logDiv) logDiv.innerHTML = html || '<em>No activity</em>';
+    }
+    
+    function updateStats() {
+        document.getElementById('total').innerText = codes.length;
+        document.getElementById('unused').innerText = codes.filter(c => !c.redeemed).length;
+        document.getElementById('redeemed').innerText = codes.filter(c => c.redeemed).length;
+    }
+    
+    function renderTable() {
+        let filtered = [...codes];
+        if(currentFilter === 'unused') filtered = filtered.filter(c => !c.redeemed);
+        if(currentFilter === 'redeemed') filtered = filtered.filter(c => c.redeemed);
+        let search = document.getElementById('search')?.value.toLowerCase() || '';
+        if(search) filtered = filtered.filter(c => c.code.toLowerCase().includes(search));
+        
+        let html = '';
+        filtered.forEach(c => {
+            html += `<tr>
+                <td><span class="code-badge">${c.code}</span></td>
+                <td>${c.redeemed ? '<span style="color:#28a745">✔ Redeemed</span>' : '<span style="color:#ffc107">⚪ Available</span>'}</td>
+                <td>${c.redeemedAt || '—'}</td>
+                <td>${!c.redeemed ? `<button onclick="quickRedeem('${c.code}')" style="padding:5px 10px; font-size:12px">Redeem</button>` : '—'}</td>
+            </tr>`;
+        });
+        document.getElementById('tableBody').innerHTML = html || '<tr><td colspan="4">No codes found</td></tr>';
+    }
+    
+    function generateRandomCode() {
+        let chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+        let result = '';
+        for(let i=0; i<11; i++) result += chars[Math.floor(Math.random() * chars.length)];
+        return result;
+    }
+    
+    window.generateCodes = function() {
+        if(!loggedIn) { showGenMsg('Please login first', true); return; }
+        let count = parseInt(document.getElementById('qty').value);
+        if(isNaN(count) || count < 1) count = 1;
+        if(count > 200) count = 200;
+        let existing = new Set(codes.map(c => c.code));
+        let newCodes = [];
+        for(let i=0; i<count && newCodes.length < count; i++) {
+            let code = generateRandomCode();
+            if(!existing.has(code) && !newCodes.includes(code)) newCodes.push(code);
+        }
+        newCodes.forEach(code => codes.push({code: code, redeemed: false, redeemedAt: null}));
+        save();
+        updateStats();
+        renderTable();
+        showGenMsg(`✅ Generated ${newCodes.length} new codes!`, false);
+    };
+    
+    window.redeemCode = function(codeVal = null) {
+        let code = codeVal || document.getElementById('redeemCode')?.value.trim().toUpperCase();
+        if(!code) { showUserMsg('Enter a code', true); return; }
+        if(code.length !== 11) { showUserMsg('Code must be 11 characters', true); return; }
+        
+        let found = codes.find(c => c.code === code);
+        if(!found) { showUserMsg('❌ Invalid code', true); addLog(code, false, 'Invalid'); return; }
+        if(found.redeemed) { showUserMsg('⚠️ Already redeemed', true); addLog(code, false, 'Already used'); return; }
+        
+        found.redeemed = true;
+        found.redeemedAt = new Date().toLocaleString();
+        save();
+        updateStats();
+        renderTable();
+        showUserMsg(`🎉 Success! ${code} redeemed!`, false);
+        addLog(code, true, 'Redeemed');
+        if(document.getElementById('redeemCode')) document.getElementById('redeemCode').value = '';
+    };
+    
+    window.quickRedeem = function(code) { redeemCode(code); showGenMsg(`Redeemed ${code}`, false); };
+    window.simulateScan = function() {
+        let available = codes.filter(c => !c.redeemed);
+        if(available.length === 0) showUserMsg('No available codes', true);
+        else document.getElementById('redeemCode').value = available[Math.floor(Math.random() * available.length)].code;
+    };
+    
+    window.checkStatus = function() {
+        let code = document.getElementById('checkCode')?.value.trim().toUpperCase();
+        if(!code) { showCheckMsg('Enter a code', true); return; }
+        let found = codes.find(c => c.code === code);
+        if(!found) showCheckMsg('❌ Code not found', true);
+        else if(found.redeemed) showCheckMsg(`🔁 Redeemed on ${found.redeemedAt}`, false);
+        else showCheckMsg('✅ Valid and available!', false);
+    };
+    
+    window.exportCSV = function() {
+        let csv = 'Code,Status,Redeemed At\n';
+        codes.forEach(c => csv += `${c.code},${c.redeemed ? 'Redeemed' : 'Unused'},${c.redeemedAt || ''}\n`);
+        let blob = new Blob([csv], {type: 'text/csv'});
+        let a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `codes_${Date.now()}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showGenMsg('✅ Exported!', false);
+    };
+    
+    window.clearAll = function() {
+        if(!loggedIn) return;
+        if(confirm('⚠️ Delete ALL codes?')) {
+            codes = [];
+            logs = [];
+            save();
+            updateStats();
+            renderTable();
+            updateLogs();
+            showGenMsg('All cleared', false);
+        }
+    };
+    
+    window.login = function() {
+        let user = document.getElementById('username').value;
+        let pass = document.getElementById('password').value;
+        if(user === 'admin' && pass === 'admin123') {
+            loggedIn = true;
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('adminPanel').style.display = 'block';
+            document.getElementById('loginMsg').style.display = 'none';
+            updateStats();
+            renderTable();
+        } else {
+            let msgDiv = document.getElementById('loginMsg');
+            msgDiv.innerText = '❌ Invalid credentials! Use admin / admin123';
+            msgDiv.className = 'message error';
+            msgDiv.style.display = 'block';
+        }
+    };
+    
+    window.logout = function() {
+        loggedIn = false;
+        document.getElementById('loginSection').style.display = 'block';
+        document.getElementById('adminPanel').style.display = 'none';
+        document.getElementById('username').value = 'admin';
+        document.getElementById('password').value = '';
+    };
+    
+    window.setFilter = function(filter) { currentFilter = filter; renderTable(); };
+    window.searchCodes = function() { renderTable(); };
+    
+    function showUserMsg(msg, isError) {
+        let div = document.getElementById('userMsg');
+        div.innerText = msg;
+        div.className = `message ${isError ? 'error' : 'success'}`;
+        div.style.display = 'block';
+        setTimeout(() => div.style.display = 'none', 3000);
+    }
+    function showGenMsg(msg, isError) {
+        let div = document.getElementById('genMsg');
+        div.innerText = msg;
+        div.className = `message ${isError ? 'error' : 'success'}`;
+        div.style.display = 'block';
+        setTimeout(() => div.style.display = 'none', 3000);
+    }
+    function showCheckMsg(msg, isError) {
+        let div = document.getElementById('checkMsg');
+        div.innerText = msg;
+        div.className = `message ${isError ? 'error' : 'success'}`;
+        div.style.display = 'block';
+        setTimeout(() => div.style.display = 'none', 3000);
+    }
+    
+    window.showTab = function(tab) {
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        document.getElementById(`${tab}Tab`).classList.add('active');
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        if(tab === 'redeem') updateLogs();
+        if(tab === 'admin' && loggedIn) { updateStats(); renderTable(); }
+    };
+    
+    loadData();
+    updateLogs();
+</script>
+</body>
+</html>
